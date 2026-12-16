@@ -1,9 +1,11 @@
+param([ValidateSet('Quill','Pitch')][string]$AppName)
 $ErrorActionPreference = 'Stop'
 $expected = (Get-Content desktop/windows/source-kit.sha256).Trim()
 if ((Get-FileHash desktop/windows/source-kit.zip -Algorithm SHA256).Hash.ToLower() -ne $expected) { throw 'Source checksum mismatch' }
 Expand-Archive desktop/windows/source-kit.zip -DestinationPath source
 New-Item -ItemType Directory final | Out-Null
 foreach ($item in @(@{Name='Quill'; Id='wordcraft'}, @{Name='Pitch'; Id='deckcraft'})) {
+    if ($item.Name -ne $AppName) { continue }
     $name = $item.Name
     $zip = Get-ChildItem incoming -Recurse -Filter "Ophelia-$name-Windows-x64-CANDIDATE.zip"
     if (@($zip).Count -ne 1) { throw "Expected one $name artifact" }

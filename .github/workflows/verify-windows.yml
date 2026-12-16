@@ -8,6 +8,10 @@ permissions:
   actions: read
 jobs:
   verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [Quill, Pitch]
     runs-on: windows-2022
     timeout-minutes: 65
     defaults:
@@ -21,25 +25,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run watch 49914607764 --repo jeyaprakash2006/Deepthi.work --interval 30 --exit-status
-          if ($LASTEXITCODE -ne 0) { throw 'Native build failed' }
+          do {
+            $jobs = gh api repos/jeyaprakash2006/Deepthi.work/actions/runs/49914607764/jobs | ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot read build status' }
+            $job = $jobs.jobs | Where-Object name -eq 'Build ${{ matrix.app }} Windows x64'
+            if (-not $job) { throw 'Build job missing' }
+            if ($job.status -eq 'completed') {
+              if ($job.conclusion -ne 'success') { throw "Build failed: $($job.conclusion)" }
+              break
+            }
+            Start-Sleep -Seconds 30
+          } while ($true)
       - name: Download original build artifacts
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49914607764 --repo jeyaprakash2006/Deepthi.work --dir incoming
+          gh run download 49914607764 --repo jeyaprakash2006/Deepthi.work --name Ophelia-${{ matrix.app }}-Windows-x64 --dir incoming
           if ($LASTEXITCODE -ne 0) { throw 'Artifact download failed' }
       - name: Include notices and verify executable startup
-        run: ./scripts/windows-verify.ps1
+        run: ./scripts/windows-verify.ps1 -AppName '${{ matrix.app }}'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Quill-Windows-x64
-          path: final/Ophelia-Quill-Windows-x64.zip
-          if-no-files-found: error
-          retention-days: 30
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Pitch-Windows-x64
-          path: final/Ophelia-Pitch-Windows-x64.zip
+          name: ${{ matrix.app }}-Windows-x64
+          path: final/Ophelia-${{ matrix.app }}-Windows-x64.zip
           if-no-files-found: error
           retention-days: 30
