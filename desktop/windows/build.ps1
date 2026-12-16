@@ -28,7 +28,7 @@ foreach ($app in @(@{Id='wordcraft'; Name='Quill'}, @{Id='deckcraft'; Name='Pitc
     if ((Get-Item $binary).VersionInfo.ProductName -ne $app.Name) { throw 'Windows resource branding check failed.' }
     New-Item -ItemType Directory $destination | Out-Null
     Copy-Item $binary (Join-Path $destination "$($app.Name).exe")
-    Copy-Item (Join-Path $source 'LICENSE*') $destination
+    Copy-Item (Join-Path $source 'LICENSE*') $destination -Recurse
     Copy-Item (Join-Path $PSScriptRoot 'README.md') $destination
     Copy-Item (Join-Path $PSScriptRoot 'Artwork-NOTICE.txt') $destination
     Compress-Archive -Path $destination -DestinationPath $zip
