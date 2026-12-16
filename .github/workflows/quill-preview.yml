@@ -1,0 +1,60 @@
+name: Quill Windows preview build
+on:
+  push:
+    branches: [build/ophelia-windows]
+    paths: ['.github/workflows/quill-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build ${{ matrix.app }} Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [Quill]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Verify and extract source kit
+        run: |
+          $expected = (Get-Content desktop/windows/source-kit.sha256).Trim()
+          if ((Get-FileHash desktop/windows/source-kit.zip -Algorithm SHA256).Hash.ToLower() -ne $expected) { throw 'Source kit checksum mismatch' }
+          Expand-Archive desktop/windows/source-kit.zip -DestinationPath C:/OpheliaBuild
+          Copy-Item desktop/windows/build.ps1 C:/OpheliaBuild/Ophelia-Windows/build.ps1 -Force
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+        with:
+          arch: x64
+      - name: Update stable Rust
+        run: |
+          rustup update stable --no-self-update
+          if ($LASTEXITCODE -ne 0) { throw 'Rust update failed' }
+          rustup default stable
+      - name: Compile and package
+        run: |
+          $script = 'C:/OpheliaBuild/Ophelia-Windows/build.ps1'
+          (Get-Content $script -Raw).Replace('cargo build --locked --release', 'cargo build --locked --release --config profile.release.package.wordcraft-ui-egui.opt-level=0') | Set-Content $script
+          & $script -AppName Quill
+      - name: Verify startup and package notices
+        run: |
+          New-Item -ItemType Directory incoming | Out-Null
+          Copy-Item C:/OpheliaBuild/Ophelia-Windows/candidates/*.zip incoming
+          ./scripts/windows-verify.ps1 -AppName Quill
+          $metadata = Get-Content unpacked/Quill/BUILD-CHECKS.json | ConvertFrom-Json
+          $metadata.buildRun = 'https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+          $metadata | Add-Member -NotePropertyName uiOptimization -NotePropertyValue 'opt-level=0; document engine release profile retained'
+          $metadata | ConvertTo-Json | Set-Content unpacked/Quill/BUILD-CHECKS.json
+          Compress-Archive unpacked/Quill final/Ophelia-Quill-Windows-x64.zip -Force
+      - name: Upload Windows candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Quill-Windows-x64-preview
+          path: final/Ophelia-Quill-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
