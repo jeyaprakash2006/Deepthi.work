@@ -33,5 +33,14 @@ foreach ($item in @(@{Name='Quill'; Id='wordcraft'}, @{Name='Pitch'; Id='deckcra
         signing='unsigned'
         buildRun='https://github.com/jeyaprakash2006/Deepthi.work/actions/runs/49914607764'
     } | ConvertTo-Json | Set-Content "$folder/BUILD-CHECKS.json"
+    @"
+# $name for Windows x64
+
+Extract this entire folder, then open $name.exe. This is a portable unsigned preview, not an installer.
+
+The Windows build and --version startup check passed. Interactive document editing, export and crash-recovery testing on Windows remain pending. Save/export important documents regularly; recovery does not guarantee zero loss.
+
+Keep the accompanying licence and notice files with the executable. No production deployment or automatic installation is included.
+"@ | Set-Content "$folder/README.md"
     Compress-Archive $folder "final/Ophelia-$name-Windows-x64.zip"
 }
