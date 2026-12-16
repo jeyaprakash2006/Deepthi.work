@@ -1,0 +1,35 @@
+$ErrorActionPreference = 'Stop'
+$expected = (Get-Content desktop/windows/source-kit.sha256).Trim()
+if ((Get-FileHash desktop/windows/source-kit.zip -Algorithm SHA256).Hash.ToLower() -ne $expected) { throw 'Source checksum mismatch' }
+Expand-Archive desktop/windows/source-kit.zip -DestinationPath source
+New-Item -ItemType Directory final | Out-Null
+foreach ($item in @(@{Name='Quill'; Id='wordcraft'}, @{Name='Pitch'; Id='deckcraft'})) {
+    $name = $item.Name
+    $zip = Get-ChildItem incoming -Recurse -Filter "Ophelia-$name-Windows-x64-CANDIDATE.zip"
+    if (@($zip).Count -ne 1) { throw "Expected one $name artifact" }
+    Expand-Archive $zip.FullName -DestinationPath unpacked
+    $folder = Join-Path $PWD "unpacked/$name"
+    $exe = Join-Path $folder "$name.exe"
+    if ((Get-Item $exe).VersionInfo.ProductName -ne $name) { throw 'Wrong product name' }
+    $source = Join-Path $PWD "source/Ophelia-Windows/sources/$($item.Id)"
+    if (Test-Path "$source/licenses") {
+        Copy-Item "$source/licenses" $folder -Recurse -Force
+        foreach ($notice in Get-ChildItem "$source/licenses" -File -Recurse) {
+            $relative = [IO.Path]::GetRelativePath($source, $notice.FullName)
+            if ((Get-FileHash $notice.FullName).Hash -ne (Get-FileHash (Join-Path $folder $relative)).Hash) { throw 'Missing or altered notice' }
+        }
+    }
+    $process = Start-Process $exe -ArgumentList '--version' -PassThru -RedirectStandardOutput "$folder/version.txt" -RedirectStandardError "$folder/startup-error.txt"
+    if (-not $process.WaitForExit(30000)) { $process.Kill(); throw "$name --version timed out" }
+    $process.Refresh()
+    if ($process.ExitCode -ne 0) { throw "$name startup failed: $($process.ExitCode)" }
+    @{
+        app=$name
+        binarySha256=(Get-FileHash $exe -Algorithm SHA256).Hash
+        windowsVersionStartup='passed'
+        interactiveEditingAndRecovery='not tested'
+        signing='unsigned'
+        buildRun='https://github.com/jeyaprakash2006/Deepthi.work/actions/runs/49914607764'
+    } | ConvertTo-Json | Set-Content "$folder/BUILD-CHECKS.json"
+    Compress-Archive $folder "final/Ophelia-$name-Windows-x64.zip"
+}

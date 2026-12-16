@@ -1,0 +1,45 @@
+name: Verify and package Windows apps
+on:
+  push:
+    branches: [build/ophelia-windows]
+    paths: ['.github/workflows/verify-windows.yml', 'scripts/windows-verify.ps1']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 65
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Wait for native builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run watch 49914607764 --repo jeyaprakash2006/Deepthi.work --interval 30 --exit-status
+          if ($LASTEXITCODE -ne 0) { throw 'Native build failed' }
+      - name: Download original build artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 49914607764 --repo jeyaprakash2006/Deepthi.work --dir incoming
+          if ($LASTEXITCODE -ne 0) { throw 'Artifact download failed' }
+      - name: Include notices and verify executable startup
+        run: ./scripts/windows-verify.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Quill-Windows-x64
+          path: final/Ophelia-Quill-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Pitch-Windows-x64
+          path: final/Ophelia-Pitch-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
