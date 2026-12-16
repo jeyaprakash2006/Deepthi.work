@@ -37,7 +37,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Rust update failed' }
           rustup default stable
       - name: Compile and package
-        run: C:/OpheliaBuild/Ophelia-Windows/build.ps1 -App '${{ matrix.app }}'
+        run: C:/OpheliaBuild/Ophelia-Windows/build.ps1 -AppName '${{ matrix.app }}'
       - name: Upload Windows candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

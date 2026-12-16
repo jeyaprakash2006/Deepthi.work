@@ -1,4 +1,4 @@
-param([ValidateSet('Quill','Pitch','All')][string]$App = 'All', [string]$OutputDirectory = (Join-Path $PSScriptRoot 'candidates'))
+param([ValidateSet('Quill','Pitch','All')][string]$AppName = 'All', [string]$OutputDirectory = (Join-Path $PSScriptRoot 'candidates'))
 $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') { throw 'Run this build on Windows x64.' }
 foreach ($tool in @('cargo', 'rustup', 'cl', 'rc')) {
@@ -16,7 +16,7 @@ $env:DECKCRAFT_BUILD_CHANNEL = 'stable'
 & rustup target add x86_64-pc-windows-msvc
 if ($LASTEXITCODE -ne 0) { throw 'Could not install the Windows Rust target.' }
 foreach ($app in @(@{Id='wordcraft'; Name='Quill'}, @{Id='deckcraft'; Name='Pitch'})) {
-    if ($App -ne 'All' -and $app.Name -ne $App) { continue }
+    if ($AppName -ne 'All' -and $app.Name -ne $AppName) { continue }
     $source = Join-Path $PSScriptRoot "sources/$($app.Id)"
     $destination = Join-Path $OutputDirectory $app.Name
     $zip = Join-Path $OutputDirectory "Ophelia-$($app.Name)-Windows-x64-CANDIDATE.zip"
