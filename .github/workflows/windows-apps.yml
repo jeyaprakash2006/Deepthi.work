@@ -38,10 +38,15 @@ jobs:
           rustup default stable
       - name: Compile and package
         run: C:/OpheliaBuild/Ophelia-Windows/build.ps1 -AppName '${{ matrix.app }}'
+      - name: Check product, version and attribution
+        run: |
+          New-Item -ItemType Directory incoming | Out-Null
+          Copy-Item C:/OpheliaBuild/Ophelia-Windows/candidates/*.zip incoming
+          ./desktop/windows/verify-brand.ps1 -AppName '${{ matrix.app }}'
       - name: Upload Windows candidate
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Ophelia-${{ matrix.app }}-Windows-x64
-          path: C:/OpheliaBuild/Ophelia-Windows/candidates/*.zip
+          path: final/Ophelia-${{ matrix.app }}-Windows-x64.zip
           if-no-files-found: error
           retention-days: 30
