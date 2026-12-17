@@ -11,6 +11,8 @@ jobs:
     name: Build ${{ matrix.app }} Windows x64
     runs-on: windows-2022
     timeout-minutes: 90
+    env:
+      CARGO_HOME: C:/ophelia-cargo
     strategy:
       fail-fast: false
       matrix:
@@ -36,6 +38,15 @@ jobs:
           rustup update stable --no-self-update
           if ($LASTEXITCODE -ne 0) { throw 'Rust update failed' }
           rustup default stable
+      - name: Prepare pinned exporter sources
+        run: |
+          $app = if ('${{ matrix.app }}' -eq 'Quill') { 'wordcraft' } else { 'deckcraft' }
+          $src = "C:/OpheliaBuild/Ophelia-Windows/sources/$app"
+          cargo fetch --locked --target x86_64-pc-windows-msvc --manifest-path "$src/Cargo.toml"
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to fetch locked sources' }
+          $rev = if ($app -eq 'wordcraft') { '21804e1' } else { '8fa4db6' }
+          python desktop/windows/brand-office-libraries.py $env:CARGO_HOME $rev
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to prepare branded exports' }
       - name: Compile and package
         run: C:/OpheliaBuild/Ophelia-Windows/build.ps1 -AppName '${{ matrix.app }}'
       - name: Check product, version and attribution
